@@ -17,6 +17,12 @@ Supported in v1: YouTube, Spotify, Instagram, TikTok (Android), Etsy,
 Amazon, X (Twitter), Reddit, Google Maps, WhatsApp, Facebook, Pinterest,
 Twitch, LinkedIn.
 
+Tap-test finding (Nov 27, 2026): whether the handoff fires depends on the
+SOURCE app's built-in browser, not just the destination app. The same link
+tapped from this chat / a browser opened the web version, while tapped from
+Instagram it opened the app. Always test from the app the link will be
+posted in.
+
 Known limits: no backend, so links are long (destination encoded in `?u=`),
 there are no short codes, no click analytics, and links can't be edited
 after sharing. iOS handoff depends on each app's published URL scheme;
