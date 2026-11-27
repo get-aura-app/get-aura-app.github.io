@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Open URL — make any app link open in its app</title>
+<meta name="description" content="Paste a link (YouTube, Spotify, Etsy, Instagram and more) and get a link that opens it in the app instead of an in-app browser. Free, no account.">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fafaf7;color:#1c1c1e}
+  .wrap{max-width:680px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:28px;margin:8px 0 6px}
+  .lede{color:#555;font-size:16px;line-height:1.5;margin:0 0 24px}
+  label{font-weight:600;font-size:14px;display:block;margin-bottom:8px}
+  input[type=url]{width:100%;padding:14px;border:1.5px solid #ccc;border-radius:12px;font-size:16px;background:#fff}
+  input[type=url]:focus{outline:none;border-color:#111}
+  .detect{margin:14px 0 0;font-size:15px;min-height:22px}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;margin-left:6px;vertical-align:2px}
+  .ok{background:#e2f4e5;color:#146c2e}.warn{background:#fdf0d5;color:#8a6100}.bad{background:#fbe3e1;color:#b3261e}
+  .out{margin-top:22px;background:#fff;border:1.5px solid #e3e3e0;border-radius:14px;padding:18px;display:none}
+  .out.show{display:block}
+  .out code{display:block;word-break:break-all;background:#f4f4f2;border-radius:8px;padding:12px;font-size:13.5px;margin:10px 0}
+  button,.testbtn{cursor:pointer;border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:600;background:#111;color:#fff}
+  .testbtn{display:inline-block;text-decoration:none;background:#eee;color:#222;margin-left:8px}
+  .note{color:#777;font-size:13.5px;line-height:1.5;margin-top:12px}
+  h2{font-size:19px;margin:36px 0 10px}
+  .apps{display:flex;flex-wrap:wrap;gap:8px}
+  .apps span{background:#fff;border:1px solid #e3e3e0;border-radius:999px;padding:7px 14px;font-size:14px}
+  .how{color:#444;line-height:1.6;font-size:15px}
+  footer{color:#999;font-size:13px;margin-top:44px;line-height:1.6}
+</style>
+<script src="registry.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1>App Open URL</h1>
+  <p class="lede">Paste a link. Get back a link that opens it <b>in the app</b> — not in Instagram's, Facebook's or TikTok's built-in browser, where your viewers are signed out. Free, no account, nothing tracked.</p>
+
+  <label for="url">Your link</label>
+  <input type="url" id="url" placeholder="https://www.youtube.com/@YourChannel" autocomplete="off" spellcheck="false">
+  <p class="detect" id="detect"></p>
+
+  <div class="out" id="out">
+    <label>Your app-open link</label>
+    <code id="result"></code>
+    <button id="copy">Copy link</button>
+    <a class="testbtn" id="test" href="#" target="_blank" rel="noopener">Test it</a>
+    <p class="note" id="outnote"></p>
+  </div>
+
+  <h2>Supported apps</h2>
+  <div class="apps" id="apps"></div>
+  <p class="note">Android handoff works for every app listed. On iPhone, TikTok and Facebook page/post links fall back to web (they don't publish a reliable app scheme) — everything else opens in the app. Short links (youtu.be, pin.it, wa.me…) work; TikTok short links (vm.tiktok.com) are best expanded first on iPhone.</p>
+
+  <h2>How it works</h2>
+  <p class="how">The link points to a tiny page on this site. On Android it fires an intent pinned to the app; on iPhone it fires the app's own scheme; if the app isn't installed — or the visitor is on a computer — it quietly continues to the normal web page instead. No company in the middle, no interstitial, no robot checks. The original link is carried in the <code>?u=</code> part of the URL, and this site only accepts links for the supported apps above, so it can't be reused as a general redirector.</p>
+
+  <footer>Built from the redirect that sends @bruce_the_english_golden's bio traffic straight into the YouTube app.<br>
+  The root of this site is that live link — this generator is the general version of it.</footer>
+</div>
+<script>
+(function () {
+  var input = document.getElementById("url"), detect = document.getElementById("detect"),
+      out = document.getElementById("out"), result = document.getElementById("result"),
+      test = document.getElementById("test"), note = document.getElementById("outnote");
+
+  document.getElementById("apps").innerHTML =
+    AppOpenRegistry.apps.map(function (a) { return "<span>" + a.name + "</span>"; }).join("");
+
+  function base() {
+    return location.origin + location.pathname.replace(/[^/]*$/, "") + "go.html";
+  }
+  function update() {
+    var raw = input.value.trim();
+    out.classList.remove("show");
+    if (!raw) { detect.textContent = ""; return; }
+    var url;
+    try { url = new URL(raw.indexOf("://") === -1 ? "https://" + raw : raw); }
+    catch (e) { detect.innerHTML = 'That doesn\'t look like a link yet.'; return; }
+    var app = AppOpenRegistry.findApp(url);
+    if (!app) {
+      detect.innerHTML = '<b>' + url.hostname.replace(/</g, "&lt;") + '</b> <span class="badge bad">not supported yet</span>';
+      return;
+    }
+    var iosOk = true, iosNote = "";
+    try { iosOk = !!app.ios(url); } catch (e) { iosOk = false; }
+    if (app.iosLevel === "android-only") { iosOk = false; iosNote = "iPhone visitors will land on the web version — TikTok publishes no reliable iOS scheme."; }
+    else if (!iosOk) { iosNote = "This kind of " + app.name + " link has no iPhone app scheme, so iPhone visitors land on the web version. Android opens in the app."; }
+    else if (app.iosLevel === "experimental") { iosNote = app.name + "'s iPhone scheme is experimental — worth a tap-test on a real iPhone before you rely on it."; }
+
+    detect.innerHTML = "<b>" + app.name + "</b> detected" +
+      '<span class="badge ok">Android: opens in app</span>' +
+      (iosOk ? '<span class="badge ok">iPhone: opens in app</span>' : '<span class="badge warn">iPhone: web fallback</span>');
+
+    var link = base() + "?u=" + encodeURIComponent(url.href);
+    result.textContent = link;
+    test.href = link;
+    note.textContent = iosNote;
+    out.classList.add("show");
+  }
+  input.addEventListener("input", update);
+  document.getElementById("copy").addEventListener("click", function () {
+    var btn = this;
+    function done() { btn.textContent = "Copied ✓"; setTimeout(function () { btn.textContent = "Copy link"; }, 1600); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(result.textContent).then(done, done);
+    else { var r = document.createRange(); r.selectNode(result); var s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy"); done(); }
+  });
+})();
+</script>
+</body>
+</html>

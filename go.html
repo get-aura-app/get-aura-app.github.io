@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opening app…</title>
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#222;
+       display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .box{text-align:center;padding:24px;max-width:420px}
+  .app{font-size:20px;font-weight:600;margin:0 0 8px}
+  .sub{color:#666;font-size:15px;margin:0 0 20px;line-height:1.45}
+  a.btn{display:inline-block;margin:4px;padding:12px 20px;border-radius:10px;text-decoration:none;
+        font-size:15px;font-weight:600;background:#111;color:#fff}
+  a.btn.web{background:#eee;color:#222}
+  .err{color:#b3261e}
+</style>
+<script src="registry.js"></script>
+<script>
+(function () {
+  function show(html) {
+    document.addEventListener("DOMContentLoaded", function () {
+      document.getElementById("box").innerHTML = html;
+    });
+  }
+  var params = new URLSearchParams(location.search);
+  var raw = params.get("u");
+  if (!raw) { show('<p class="app err">No link given</p><p class="sub">This page needs a destination link. <a href="create.html">Create one here</a>.</p>'); return; }
+
+  var url;
+  try { url = new URL(raw); } catch (e) {
+    show('<p class="app err">That link doesn\'t look valid</p><p class="sub"><a href="create.html">Create a new one</a></p>');
+    return;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    show('<p class="app err">Only web links are supported</p><p class="sub"><a href="create.html">Create a new one</a></p>');
+    return;
+  }
+  var web = url.href;
+  var app = window.AppOpenRegistry && AppOpenRegistry.findApp(url);
+  if (!app) {
+    // Whitelist guard: never act as an open redirector for unknown sites.
+    show('<p class="app err">App not supported yet</p><p class="sub">We don\'t have an app handoff for <b>' +
+      url.hostname.replace(/</g, "&lt;") + '</b> yet.<br><br><a class="btn web" href="' + web + '">Continue to the website</a></p>');
+    return;
+  }
+
+  var ua = navigator.userAgent || "";
+  var start = Date.now();
+  var appUrl = null;
+
+  if (/Android/i.test(ua)) {
+    appUrl = "intent://" + url.host + url.pathname + url.search +
+      "#Intent;scheme=https;package=" + app.pkg +
+      ";S.browser_fallback_url=" + encodeURIComponent(web) + ";end";
+  } else if (/iPhone|iPad|iPod/i.test(ua)) {
+    try { appUrl = app.ios(url); } catch (e) { appUrl = null; }
+  }
+
+  function fallback() {
+    // If the app opened, this page is backgrounded and timers stall;
+    // only fall back to web when we are clearly still here.
+    if (Date.now() - start < 2500 && !document.hidden) window.location.replace(web);
+  }
+
+  show('<p class="app">Opening ' + app.name + '…</p>' +
+    '<p class="sub">If nothing happens, the app may not be installed.</p>' +
+    (appUrl ? '<a class="btn" href="' + appUrl.replace(/"/g, "%22") + '">Open in ' + app.name + '</a>' : '') +
+    '<a class="btn web" href="' + web + '">Continue on web</a>');
+
+  if (/Android/i.test(ua) || appUrl) {
+    if (appUrl) { window.location.replace(appUrl); setTimeout(fallback, 700); }
+  } else {
+    window.location.replace(web); // desktop, or iOS with no known scheme
+  }
+})();
+</script>
+</head>
+<body>
+<div class="box" id="box"><p class="sub">Opening…</p></div>
+<noscript><p style="text-align:center;font-family:system-ui">JavaScript is needed to open the app.</p></noscript>
+</body>
+</html>
